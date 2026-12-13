@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ClearLedger — Personal Budget</title>
+
+  <!-- iOS Home Screen / PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ClearLedger" />
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            ios: {
+              bg: '#F2F2F7',
+              card: '#FFFFFF',
+              darkBg: '#000000',
+              darkCard: '#1C1C1E',
+              darkElevated: '#2C2C2E',
+              blue: '#007AFF',
+              green: '#34C759',
+              red: '#FF3B30',
+              orange: '#FF9500',
+              purple: '#AF52DE',
+              teal: '#5AC8FA',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Inter Font Fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .safe-top {
+      padding-top: max(0.75rem, var(--sat));
+    }
+
+    .safe-bottom {
+      padding-bottom: max(0.5rem, var(--sab));
+    }
+
+    /* Privacy Mode Blur */
+    .privacy-active .sensitive-amount {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+
+    .sensitive-amount {
+      transition: filter 0.2s ease;
+    }
+
+    /* Shake animation for wrong passcode */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-10px); }
+      40%, 80% { transform: translateX(10px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* Sheet slide up animation */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Hide scrollbar for clean iOS feel */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Glassmorphism header/tabbar */
+    .ios-glass {
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+  </style>
+</head>
+<body class="bg-ios-bg dark:bg-ios-darkBg text-slate-900 dark:text-white min-h-screen selection:bg-ios-blue/20">
+
+  <!-- ===================================================================== -->
+  <!-- 1. ONBOARDING SCREEN (First Launch)                                   -->
+  <!-- ===================================================================== -->
+  <div id="onboarding-screen" class="hidden fixed inset-0 z-50 bg-ios-bg dark:bg-ios-darkBg flex flex-col items-center justify-center p-6 overflow-y-auto">
+    <div class="w-full max-w-sm bg-ios-card dark:bg-ios-darkCard rounded-3xl p-6 shadow-xl border border-slate-200/60 dark:border-slate-800">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-ios-blue to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30 mb-4">
+          <i data-lucide="wallet" class="w-8 h-8"></i>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">Welcome to ClearLedger</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Private, offline-first budgeting for your iPhone.</p>
+      </div>
+
+      <form id="onboarding-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Default Currency</label>
+          <select id="onboard-currency" class="w-full rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ios-blue">
+            <option value="CAD">CAD ($) — Canadian Dollar</option>
+            <option value="USD">USD ($) — US Dollar</option>
+            <option value="EUR">EUR (€) — Euro</option>
+            <option value="GBP">GBP (£) — British Pound</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Create 4-Digit Passcode</label>
+          <input id="onboard-passcode" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required
+            class="w-full text-center tracking-[0.75em] text-2xl font-bold rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-3 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Confirm Passcode</label>
+          <input id="onboard-passcode-confirm" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required
+            class="w-full text-center tracking-[0.75em] text-2xl font-bold rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-3 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+        </div>
+
+        <p id="onboard-error" class="text-xs text-ios-red text-center hidden"></p>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-blue hover:bg-blue-600 active:scale-[0.98] transition text-white font-semibold text-base shadow-md shadow-blue-500/25">
+          Set Up &amp; Unlock
+        </button>
+
+        <p class="text-[11px] text-center text-slate-400 dark:text-slate-500 pt-1">
+          Your passcode is hashed locally using SHA-256. You can enable Face ID / Biometrics in Settings.
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. iOS LOCK SCREEN                                                    -->
+  <!-- ===================================================================== -->
+  <div id="lock-screen" class="hidden fixed inset-0 z-50 bg-ios-bg/95 dark:bg-ios-darkBg/95 ios-glass flex flex-col items-center justify-between py-12 px-6 safe-top safe-bottom">
+    <div class="flex flex-col items-center mt-6">
+      <div class="w-12 h-12 rounded-2xl bg-ios-blue/15 text-ios-blue flex items-center justify-center mb-3">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-xl font-semibold tracking-tight">Enter Passcode</h2>
+      <p id="lock-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-1">ClearLedger is locked</p>
+
+      <!-- Passcode Dots -->
+      <div id="passcode-dots" class="flex items-center gap-4 mt-7">
+        <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-400 dark:border-slate-500 transition-all"></div>
+        <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-400 dark:border-slate-500 transition-all"></div>
+        <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-400 dark:border-slate-500 transition-all"></div>
+        <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-400 dark:border-slate-500 transition-all"></div>
+      </div>
+    </div>
+
+    <!-- Numeric Keypad -->
+    <div class="w-full max-w-[280px] grid grid-cols-3 gap-5 my-auto">
+      <button type="button" onclick="handleKeypad('1')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">1</button>
+      <button type="button" onclick="handleKeypad('2')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">2</button>
+      <button type="button" onclick="handleKeypad('3')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">3</button>
+      <button type="button" onclick="handleKeypad('4')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">4</button>
+      <button type="button" onclick="handleKeypad('5')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">5</button>
+      <button type="button" onclick="handleKeypad('6')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">6</button>
+      <button type="button" onclick="handleKeypad('7')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">7</button>
+      <button type="button" onclick="handleKeypad('8')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">8</button>
+      <button type="button" onclick="handleKeypad('9')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">9</button>
+
+      <!-- Face ID Button (Bottom Left) -->
+      <button id="lock-faceid-btn" type="button" onclick="authenticateBiometrics()" class="h-16 w-16 mx-auto rounded-full flex items-center justify-center text-ios-blue active:scale-90 transition invisible" title="Unlock with Face ID">
+        <i data-lucide="scan-face" class="w-7 h-7"></i>
+      </button>
+
+      <button type="button" onclick="handleKeypad('0')" class="keypad-btn h-16 w-16 mx-auto rounded-full bg-white dark:bg-ios-darkCard shadow-sm border border-slate-200/70 dark:border-slate-800 text-2xl font-medium active:scale-90 active:bg-slate-200 dark:active:bg-slate-700 transition">0</button>
+
+      <!-- Backspace (Bottom Right) -->
+      <button type="button" onclick="handleKeypad('DEL')" class="h-16 w-16 mx-auto rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-90 transition" title="Delete">
+        <i data-lucide="delete" class="w-6 h-6"></i>
+      </button>
+    </div>
+
+    <div class="h-6"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. MAIN APP SHELL (iPhone-friendly max-w-md centered on desktop)      -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden max-w-md mx-auto min-h-screen bg-ios-bg dark:bg-ios-darkBg md:shadow-2xl md:border-x md:border-slate-200/80 md:dark:border-slate-800 flex flex-col relative">
+
+    <!-- Sticky iOS Header -->
+    <header class="sticky top-0 z-30 bg-ios-bg/85 dark:bg-ios-darkBg/85 ios-glass border-b border-slate-200/60 dark:border-slate-800/80 px-4 pb-3 safe-top">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 id="header-title" class="text-xl font-bold tracking-tight">Dashboard</h1>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <!-- Privacy Toggle -->
+          <button id="privacy-toggle-btn" onclick="togglePrivacyMode()" class="p-2 rounded-full bg-slate-200/70 dark:bg-ios-darkCard text-slate-700 dark:text-slate-300 active:scale-90 transition" title="Toggle Privacy Mode">
+            <i id="privacy-icon" data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+          <!-- Manual Lock -->
+          <button onclick="lockApp()" class="p-2 rounded-full bg-slate-200/70 dark:bg-ios-darkCard text-slate-700 dark:text-slate-300 active:scale-90 transition" title="Lock App">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Month Selector Bar (Shown on Dashboard, Transactions, Budgets) -->
+      <div id="month-selector-bar" class="mt-2.5 flex items-center justify-between bg-white dark:bg-ios-darkCard rounded-xl px-2 py-1.5 shadow-sm border border-slate-200/50 dark:border-slate-800">
+        <button onclick="changeMonth(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-ios-darkElevated active:scale-90 transition text-ios-blue">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <span id="current-month-label" class="text-sm font-semibold tracking-tight">December 2026</span>
+        <button onclick="changeMonth(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-ios-darkElevated active:scale-90 transition text-ios-blue">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 px-4 pt-4 pb-28 space-y-5 overflow-x-hidden">
+
+      <!-- =============================================================== -->
+      <!-- TAB 1: DASHBOARD                                                -->
+      <!-- =============================================================== -->
+      <section id="tab-dashboard" class="space-y-5">
+        <!-- Hero Summary Card -->
+        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 dark:from-ios-darkCard dark:via-[#232326] dark:to-ios-darkCard text-white p-5 shadow-lg border border-slate-700/40">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Balance</span>
+            <span id="dash-savings-rate" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300">0% Saved</span>
+          </div>
+          <div id="dash-net-balance" class="text-3xl font-bold tracking-tight mt-1 sensitive-amount">$0.00</div>
+
+          <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[11px] text-slate-400">Income</p>
+                <p id="dash-income" class="text-sm font-semibold truncate sensitive-amount">$0.00</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
+                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[11px] text-slate-400">Expenses</p>
+                <p id="dash-expenses" class="text-sm font-semibold truncate sensitive-amount">$0.00</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overall Monthly Budget Progress -->
+        <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm border border-slate-200/50 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-semibold">Monthly Budget</span>
+            <span id="dash-budget-text" class="text-xs font-medium text-slate-500 dark:text-slate-400 sensitive-amount">$0 / $0</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-ios-darkElevated rounded-full overflow-hidden">
+            <div id="dash-budget-bar" class="h-full bg-ios-green rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="flex items-center justify-between mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <span id="dash-budget-pct">0% used</span>
+            <span id="dash-budget-rem" class="sensitive-amount">$0 remaining</span>
+          </div>
+        </div>
+
+        <!-- Spending Breakdown Donut Chart -->
+        <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm border border-slate-200/50 dark:border-slate-800">
+          <h3 class="text-sm font-semibold mb-3">Spending by Category</h3>
+          <div id="dash-chart-container" class="relative h-52 flex items-center justify-center">
+            <canvas id="spending-donut-chart"></canvas>
+            <div id="dash-chart-empty" class="hidden text-center text-xs text-slate-400">
+              No expenses recorded for this month.
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm border border-slate-200/50 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold">Recent Transactions</h3>
+            <button onclick="switchTab('transactions')" class="text-xs font-medium text-ios-blue">See All</button>
+          </div>
+          <div id="dash-recent-list" class="divide-y divide-slate-100 dark:divide-slate-800">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- TAB 2: TRANSACTIONS                                             -->
+      <!-- =============================================================== -->
+      <section id="tab-transactions" class="hidden space-y-4">
+        <!-- Search & Filters -->
+        <div class="space-y-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="tx-search" type="text" placeholder="Search merchant, category..." oninput="renderTransactions()"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-ios-darkCard border border-slate-200/60 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+          </div>
+
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <button onclick="setTxTypeFilter('all')" data-tx-filter="all" class="tx-filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ios-blue text-white shrink-0">All</button>
+            <button onclick="setTxTypeFilter('expense')" data-tx-filter="expense" class="tx-filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-ios-darkCard text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-800 shrink-0">Expenses</button>
+            <button onclick="setTxTypeFilter('income')" data-tx-filter="income" class="tx-filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-ios-darkCard text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-800 shrink-0">Income</button>
+            <select id="tx-category-filter" onchange="renderTransactions()" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-ios-darkCard text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-800 focus:outline-none">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Grouped Transactions List -->
+        <div id="tx-grouped-list" class="space-y-4">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- TAB 3: BUDGETS                                                  -->
+      <!-- =============================================================== -->
+      <section id="tab-budgets" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Category Caps</h2>
+          </div>
+          <button onclick="openCategoryModal()" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-ios-blue/10 text-ios-blue text-xs font-semibold active:scale-95 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Category
+          </button>
+        </div>
+
+        <div id="budgets-list" class="space-y-3">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- TAB 4: GOALS & BILLS                                            -->
+      <!-- =============================================================== -->
+      <section id="tab-goals" class="hidden space-y-5">
+        <!-- iOS Segmented Control -->
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-200/80 dark:bg-ios-darkCard">
+          <button id="seg-goals-btn" onclick="switchGoalsSegment('goals')" class="py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-ios-darkElevated shadow-sm transition">Savings Goals</button>
+          <button id="seg-bills-btn" onclick="switchGoalsSegment('bills')" class="py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition">Recurring Bills</button>
+        </div>
+
+        <!-- Savings Goals View -->
+        <div id="subtab-goals" class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your Targets</span>
+            <button onclick="openGoalModal()" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-ios-blue text-white text-xs font-semibold active:scale-95 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Goal
+            </button>
+          </div>
+          <div id="goals-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Recurring Bills View -->
+        <div id="subtab-bills" class="hidden space-y-4">
+          <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm border border-slate-200/50 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Total Monthly Fixed Costs</p>
+              <p id="bills-total-monthly" class="text-xl font-bold mt-0.5 sensitive-amount">$0.00</p>
+            </div>
+            <button onclick="openBillModal()" class="flex items-center gap-1 px-3.5 py-2 rounded-xl bg-ios-blue text-white text-xs font-semibold active:scale-95 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Bill
+            </button>
+          </div>
+
+          <div id="bills-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- TAB 5: INSIGHTS & SETTINGS                                      -->
+      <!-- =============================================================== -->
+      <section id="tab-settings" class="hidden space-y-5">
+        <!-- 6-Month Cash Flow Bar Chart -->
+        <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm border border-slate-200/50 dark:border-slate-800">
+          <h3 class="text-sm font-semibold mb-3">6-Month Income vs. Expenses</h3>
+          <div class="relative h-52">
+            <canvas id="cashflow-bar-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Preferences -->
+        <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl overflow-hidden shadow-sm border border-slate-200/50 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+          <div class="px-4 py-2.5 bg-slate-50/70 dark:bg-ios-darkElevated/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Preferences</div>
+          <div class="px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <i data-lucide="moon" class="w-4 h-4 text-indigo-500"></i>
+              <span class="text-sm font-medium">Dark Mode</span>
+            </div>
+            <button id="darkmode-toggle" onclick="toggleDarkMode()" class="w-11 h-6 rounded-full bg-slate-300 dark:bg-ios-green relative transition-colors">
+              <span class="block w-5 h-5 rounded-full bg-white shadow transform transition-transform translate-x-0.5 dark:translate-x-5"></span>
+            </button>
+          </div>
+          <div class="px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <i data-lucide="coins" class="w-4 h-4 text-amber-500"></i>
+              <span class="text-sm font-medium">Currency</span>
+            </div>
+            <select id="settings-currency" onchange="updateCurrency(this.value)" class="text-sm font-semibold bg-slate-100 dark:bg-ios-darkElevated rounded-lg px-2.5 py-1 focus:outline-none">
+              <option value="CAD">CAD ($)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Security Settings -->
+        <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl overflow-hidden shadow-sm border border-slate-200/50 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+          <div class="px-4 py-2.5 bg-slate-50/70 dark:bg-ios-darkElevated/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Security &amp; Face ID</div>
+
+          <button onclick="openChangePasscodeModal()" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-slate-50 dark:active:bg-ios-darkElevated">
+            <div class="flex items-center gap-3">
+              <i data-lucide="key-round" class="w-4 h-4 text-ios-blue"></i>
+              <span class="text-sm font-medium">Change Passcode</span>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+          </button>
+
+          <div class="px-4 py-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="scan-face" class="w-4 h-4 text-emerald-500"></i>
+                <div>
+                  <p class="text-sm font-medium">Face ID / Biometrics</p>
+                  <p id="biometric-status-text" class="text-[11px] text-slate-400">Checking availability...</p>
+                </div>
+              </div>
+              <button id="biometric-setup-btn" onclick="setupBiometrics()" class="px-3 py-1.5 rounded-lg bg-ios-blue/10 text-ios-blue text-xs font-semibold active:scale-95 transition">
+                Enable
+              </button>
+            </div>
+          </div>
+
+          <div class="px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <i data-lucide="timer" class="w-4 h-4 text-purple-500"></i>
+              <span class="text-sm font-medium">Auto-Lock</span>
+            </div>
+            <select id="settings-autolock" onchange="updateAutoLock(this.value)" class="text-sm font-semibold bg-slate-100 dark:bg-ios-darkElevated rounded-lg px-2.5 py-1 focus:outline-none">
+              <option value="0">Immediate</option>
+              <option value="60">1 Minute</option>
+              <option value="300">5 Minutes</option>
+              <option value="-1">Never</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Data Management -->
+        <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl overflow-hidden shadow-sm border border-slate-200/50 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+          <div class="px-4 py-2.5 bg-slate-50/70 dark:bg-ios-darkElevated/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Data Management</div>
+
+          <button onclick="exportCSV()" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-slate-50 dark:active:bg-ios-darkElevated">
+            <div class="flex items-center gap-3">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-500"></i>
+              <span class="text-sm font-medium">Export Transactions (CSV)</span>
+            </div>
+            <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
+          </button>
+
+          <button onclick="exportJSON()" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-slate-50 dark:active:bg-ios-darkElevated">
+            <div class="flex items-center gap-3">
+              <i data-lucide="hard-drive-download" class="w-4 h-4 text-ios-blue"></i>
+              <span class="text-sm font-medium">Backup Full Data (JSON)</span>
+            </div>
+            <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
+          </button>
+
+          <label class="w-full px-4 py-3.5 flex items-center justify-between text-left cursor-pointer active:bg-slate-50 dark:active:bg-ios-darkElevated">
+            <div class="flex items-center gap-3">
+              <i data-lucide="hard-drive-upload" class="w-4 h-4 text-orange-500"></i>
+              <span class="text-sm font-medium">Import JSON Backup</span>
+            </div>
+            <i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+          </label>
+
+          <button onclick="confirmLoadSampleData()" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-slate-50 dark:active:bg-ios-darkElevated">
+            <div class="flex items-center gap-3">
+              <i data-lucide="sparkles" class="w-4 h-4 text-purple-500"></i>
+              <span class="text-sm font-medium">Load Sample Data</span>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+          </button>
+
+          <button onclick="confirmClearAllData()" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-slate-50 dark:active:bg-ios-darkElevated">
+            <div class="flex items-center gap-3">
+              <i data-lucide="trash-2" class="w-4 h-4 text-ios-red"></i>
+              <span class="text-sm font-medium text-ios-red">Clear All Data</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- iPhone Install Tip -->
+        <div class="rounded-2xl bg-ios-blue/10 border border-ios-blue/20 p-4 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+          <div class="flex items-center gap-2 font-semibold text-ios-blue">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span>Install on your iPhone</span>
+          </div>
+          <p class="leading-relaxed">Open this page in <strong>Safari</strong>, tap the <strong>Share</strong> icon at the bottom, and choose <strong>"Add to Home Screen"</strong> for a full-screen native app experience.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Quick Add Button -->
+    <button id="fab-add-tx" onclick="openTransactionModal()" class="fixed bottom-24 right-5 md:right-[calc(50%-12.5rem)] z-30 w-14 h-14 rounded-full bg-ios-blue hover:bg-blue-600 text-white shadow-lg shadow-blue-500/40 flex items-center justify-center active:scale-90 transition" title="Add Transaction">
+      <i data-lucide="plus" class="w-7 h-7"></i>
+    </button>
+
+    <!-- Sticky iOS Bottom Tab Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-30 bg-white/85 dark:bg-ios-darkCard/85 ios-glass border-t border-slate-200/70 dark:border-slate-800 px-2 pt-2 safe-bottom">
+      <div class="grid grid-cols-5 items-center">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-ios-blue">
+          <i data-lucide="layout-grid" class="w-5 h-5"></i>
+          <span class="text-[10px] font-medium">Home</span>
+        </button>
+        <button onclick="switchTab('transactions')" data-tab="transactions" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-slate-400 dark:text-slate-500">
+          <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+          <span class="text-[10px] font-medium">Activity</span>
+        </button>
+        <button onclick="switchTab('budgets')" data-tab="budgets" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-slate-400 dark:text-slate-500">
+          <i data-lucide="pie-chart" class="w-5 h-5"></i>
+          <span class="text-[10px] font-medium">Budgets</span>
+        </button>
+        <button onclick="switchTab('goals')" data-tab="goals" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-slate-400 dark:text-slate-500">
+          <i data-lucide="target" class="w-5 h-5"></i>
+          <span class="text-[10px] font-medium">Goals</span>
+        </button>
+        <button onclick="switchTab('settings')" data-tab="settings" class="tab-btn flex flex-col items-center gap-0.5 py-1 text-slate-400 dark:text-slate-500">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          <span class="text-[10px] font-medium">Insights</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. MODALS & BOTTOM SHEETS                                             -->
+  <!-- ===================================================================== -->
+
+  <!-- Transaction Modal -->
+  <div id="tx-modal" class="hidden fixed inset-0 z-50 bg-black/50 ios-glass flex items-end md:items-center justify-center">
+    <div class="w-full max-w-md bg-ios-card dark:bg-ios-darkCard rounded-t-3xl md:rounded-3xl p-5 animate-slide-up max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="tx-modal-title" class="text-lg font-bold">New Transaction</h3>
+        <button onclick="closeModal('tx-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-ios-darkElevated text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="tx-form" class="space-y-3.5">
+        <input type="hidden" id="tx-id" />
+        <!-- Type Switch -->
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-ios-darkElevated">
+          <button type="button" id="tx-type-expense" onclick="setTxFormType('expense')" class="py-2 rounded-lg text-xs font-semibold bg-white dark:bg-ios-darkCard text-ios-red shadow-sm transition">Expense</button>
+          <button type="button" id="tx-type-income" onclick="setTxFormType('income')" class="py-2 rounded-lg text-xs font-semibold text-slate-500 transition">Income</button>
+        </div>
+
+        <div>
+          <label class="text-xs font-medium text-slate-500">Amount</label>
+          <input id="tx-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
+            class="w-full mt-1 text-2xl font-bold rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+        </div>
+
+        <div>
+          <label class="text-xs font-medium text-slate-500">Merchant / Description</label>
+          <input id="tx-merchant" type="text" required placeholder="e.g., Trader Joe's, Paycheck"
+            class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-slate-500">Category</label>
+            <select id="tx-category" required class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue"></select>
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-500">Date</label>
+            <input id="tx-date" type="date" required class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <div>
+            <label class="text-xs font-medium text-slate-500">Payment Method</label>
+            <select id="tx-payment" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-3 py-2.5 focus:outline-none">
+              <option value="Credit Card">Credit Card</option>
+              <option value="Debit">Debit</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+          <label class="flex items-center gap-2 mt-5 cursor-pointer">
+            <input id="tx-recurring" type="checkbox" class="w-4 h-4 rounded text-ios-blue focus:ring-ios-blue" />
+            <span class="text-xs font-medium">Recurring</span>
+          </label>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="tx-delete-btn" onclick="deleteCurrentTransaction()" class="hidden px-4 py-3 rounded-xl bg-ios-red/10 text-ios-red font-semibold text-sm">Delete</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-ios-blue text-white font-semibold text-sm shadow-md shadow-blue-500/20">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Category Budget Modal -->
+  <div id="category-modal" class="hidden fixed inset-0 z-50 bg-black/50 ios-glass flex items-end md:items-center justify-center">
+    <div class="w-full max-w-md bg-ios-card dark:bg-ios-darkCard rounded-t-3xl md:rounded-3xl p-5 animate-slide-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="cat-modal-title" class="text-lg font-bold">Edit Budget Category</h3>
+        <button onclick="closeModal('category-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-ios-darkElevated text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="category-form" class="space-y-3.5">
+        <input type="hidden" id="cat-id" />
+        <div>
+          <label class="text-xs font-medium text-slate-500">Category Name</label>
+          <input id="cat-name" type="text" required placeholder="e.g., Pet Care" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-slate-500">Monthly Limit</label>
+            <input id="cat-limit" type="number" step="1" min="0" required placeholder="500" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-500">Accent Color</label>
+            <input id="cat-color" type="color" value="#007AFF" class="w-full mt-1 h-10 rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-2 py-1 cursor-pointer" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="cat-delete-btn" onclick="deleteCurrentCategory()" class="hidden px-4 py-3 rounded-xl bg-ios-red/10 text-ios-red font-semibold text-sm">Delete</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-ios-blue text-white font-semibold text-sm">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Savings Goal Modal -->
+  <div id="goal-modal" class="hidden fixed inset-0 z-50 bg-black/50 ios-glass flex items-end md:items-center justify-center">
+    <div class="w-full max-w-md bg-ios-card dark:bg-ios-darkCard rounded-t-3xl md:rounded-3xl p-5 animate-slide-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="goal-modal-title" class="text-lg font-bold">Savings Goal</h3>
+        <button onclick="closeModal('goal-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-ios-darkElevated text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="goal-form" class="space-y-3.5">
+        <input type="hidden" id="goal-id" />
+        <div>
+          <label class="text-xs font-medium text-slate-500">Goal Name</label>
+          <input id="goal-name" type="text" required placeholder="e.g., Emergency Fund, Japan Trip" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-slate-500">Target Amount</label>
+            <input id="goal-target" type="number" step="0.01" min="1" required placeholder="5000" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-500">Saved So Far</label>
+            <input id="goal-saved" type="number" step="0.01" min="0" required placeholder="1200" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-500">Target Date</label>
+          <input id="goal-date" type="date" required class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="goal-delete-btn" onclick="deleteCurrentGoal()" class="hidden px-4 py-3 rounded-xl bg-ios-red/10 text-ios-red font-semibold text-sm">Delete</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-ios-blue text-white font-semibold text-sm">Save Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick Goal Contribution Modal -->
+  <div id="contribute-modal" class="hidden fixed inset-0 z-50 bg-black/50 ios-glass flex items-center justify-center p-5">
+    <div class="w-full max-w-xs bg-ios-card dark:bg-ios-darkCard rounded-3xl p-5 shadow-xl">
+      <h3 class="text-base font-bold mb-1">Add Contribution</h3>
+      <p id="contribute-goal-label" class="text-xs text-slate-500 mb-3"></p>
+      <form id="contribute-form" class="space-y-3">
+        <input type="hidden" id="contribute-goal-id" />
+        <input id="contribute-amount" type="number" step="0.01" min="0.01" required placeholder="Amount to add" class="w-full text-lg font-bold rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-ios-blue" />
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('contribute-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-ios-darkElevated text-sm font-semibold">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-ios-green text-white text-sm font-semibold">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Recurring Bill Modal -->
+  <div id="bill-modal" class="hidden fixed inset-0 z-50 bg-black/50 ios-glass flex items-end md:items-center justify-center">
+    <div class="w-full max-w-md bg-ios-card dark:bg-ios-darkCard rounded-t-3xl md:rounded-3xl p-5 animate-slide-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="bill-modal-title" class="text-lg font-bold">Recurring Bill</h3>
+        <button onclick="closeModal('bill-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-ios-darkElevated text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="bill-form" class="space-y-3.5">
+        <input type="hidden" id="bill-id" />
+        <div>
+          <label class="text-xs font-medium text-slate-500">Bill / Subscription Name</label>
+          <input id="bill-name" type="text" required placeholder="e.g., Rent, Spotify, Internet" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-medium text-slate-500">Monthly Amount</label>
+            <input id="bill-amount" type="number" step="0.01" min="0.01" required placeholder="15.99" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-500">Due Day (1–31)</label>
+            <input id="bill-day" type="number" min="1" max="31" required placeholder="1" class="w-full mt-1 text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="bill-delete-btn" onclick="deleteCurrentBill()" class="hidden px-4 py-3 rounded-xl bg-ios-red/10 text-ios-red font-semibold text-sm">Delete</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-ios-blue text-white font-semibold text-sm">Save Bill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change Passcode Modal -->
+  <div id="passcode-modal" class="hidden fixed inset-0 z-50 bg-black/50 ios-glass flex items-center justify-center p-5">
+    <div class="w-full max-w-xs bg-ios-card dark:bg-ios-darkCard rounded-3xl p-5 shadow-xl">
+      <h3 class="text-base font-bold mb-3">Change Passcode</h3>
+      <form id="change-passcode-form" class="space-y-3">
+        <input id="cp-current" type="password" inputmode="numeric" maxlength="4" required placeholder="Current 4-digit passcode" class="w-full text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+        <input id="cp-new" type="password" inputmode="numeric" maxlength="4" required placeholder="New 4-digit passcode" class="w-full text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+        <input id="cp-confirm" type="password" inputmode="numeric" maxlength="4" required placeholder="Confirm new passcode" class="w-full text-sm rounded-xl bg-slate-100 dark:bg-ios-darkElevated px-4 py-2.5 focus:outline-none" />
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeModal('passcode-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-ios-darkElevated text-sm font-semibold">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-ios-blue text-white text-sm font-semibold">Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Dialog (Replaces confirm()) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 ios-glass flex items-center justify-center p-6">
+    <div class="w-full max-w-xs bg-ios-card dark:bg-ios-darkCard rounded-3xl p-5 shadow-2xl text-center">
+      <h3 id="confirm-title" class="text-base font-bold">Are you sure?</h3>
+      <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed"></p>
+      <div class="flex gap-2 mt-5">
+        <button onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-ios-darkElevated text-sm font-semibold">Cancel</button>
+        <button id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-ios-red text-white text-sm font-semibold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg flex items-center gap-2">
+      <span id="toast-text">Saved</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 5. APPLICATION LOGIC                                                  -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // CONSTANTS & DEFAULT STATE
+    // =========================================================================
+    const STORAGE_KEY = 'clearledger_v1_data';
+    const CURRENCY_SYMBOLS = { CAD: '$', USD: '$', EUR: '€', GBP: '£' };
+
+    const DEFAULT_EXPENSE_CATEGORIES = [
+      { id: 'cat-housing', name: 'Housing', limit: 1800, color: '#007AFF' },
+      { id: 'cat-groceries', name: 'Groceries', limit: 600, color: '#34C759' },
+      { id: 'cat-dining', name: 'Dining & Delivery', limit: 300, color: '#FF9500' },
+      { id: 'cat-transport', name: 'Transport', limit: 250, color: '#5AC8FA' },
+      { id: 'cat-utilities', name: 'Utilities', limit: 200, color: '#AF52DE' },
+      { id: 'cat-subs', name: 'Subscriptions', limit: 100, color: '#FF2D55' },
+      { id: 'cat-shopping', name: 'Shopping', limit: 250, color: '#5856D6' },
+      { id: 'cat-health', name: 'Health & Fitness', limit: 150, color: '#30B0C7' },
+      { id: 'cat-savings', name: 'Investments/Savings', limit: 500, color: '#00C7BE' },
+      { id: 'cat-other', name: 'Other', limit: 150, color: '#8E8E93' }
+    ];
+
+    const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Investments', 'Gift', 'Refund', 'Other Income'];
+
+    let appState = {
+      settings: {
+        passcodeHash: null,
+        currency: 'CAD',
+        darkMode: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches,
+        biometricEnabled: false,
+        biometricCredentialId: null,
+        autoLockSeconds: 60,
+        privacyMode: false
+      },
+      categories: JSON.parse(JSON.stringify(DEFAULT_EXPENSE_CATEGORIES)),
+      transactions: [],
+      goals: [],
+      bills: []
+    };
+
+    // Runtime UI state
+    let currentTab = 'dashboard';
+    let currentGoalsSegment = 'goals';
+    let selectedDate = new Date(); // Tracks active Year & Month
+    let txTypeFilter = 'all';
+    let txFormType = 'expense';
+    let enteredPasscode = '';
+    let isLocked = true;
+    let lastActiveTime = Date.now();
+    let donutChartInstance = null;
+    let barChartInstance = null;
+    let confirmCallback = null;
+
+    // =========================================================================
+    // CRYPTO & SECURITY HELPERS
+    // =========================================================================
+    async function hashPasscode(code) {
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const msgUint8 = new TextEncoder().encode(code + '::clearledger_salt_v1');
+          const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+          return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (e) {
+        // Fallback if Web Crypto is restricted in non-HTTPS context
+      }
+      // Deterministic fallback hash
+      let hash = 0;
+      const str = code + '::clearledger_salt_v1';
+      for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return 'fb_' + Math.abs(hash).toString(16);
+    }
+
+    // =========================================================================
+    // PERSISTENCE
+    // =========================================================================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = {
+            ...appState,
+            ...parsed,
+            settings: { ...appState.settings, ...(parsed.settings || {}) }
+          };
+          if (!appState.categories || !appState.categories.length) {
+            appState.categories = JSON.parse(JSON.stringify(DEFAULT_EXPENSE_CATEGORIES));
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Storage full or unavailable');
+      }
+    }
+
+    // =========================================================================
+    // FORMATTING HELPERS
+    // =========================================================================
+    function formatMoney(amount) {
+      const sym = CURRENCY_SYMBOLS[appState.settings.currency] || '$';
+      const num = Number(amount) || 0;
+      const abs = Math.abs(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return (num < 0 ? '-' : '') + sym + abs;
+    }
+
+    function getMonthKey(dateObj = selectedDate) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+
+    function getMonthLabel(dateObj = selectedDate) {
+      return dateObj.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // =========================================================================
+    // TOAST & CONFIRMATION MODAL
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2500);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      closeModal('confirm-modal');
+      if (typeof confirmCallback === 'function') confirmCallback();
+      confirmCallback = null;
+    });
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // =========================================================================
+    // INITIALIZATION & ONBOARDING
+    // =========================================================================
+    function initApp() {
+      loadState();
+      applyTheme();
+      applyPrivacyMode();
+      lucide.createIcons();
+      checkBiometricSupport();
+
+      if (!appState.settings.passcodeHash) {
+        document.getElementById('onboarding-screen').classList.remove('hidden');
+      } else {
+        lockApp();
+      }
+
+      // Auto-lock listeners
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          lastActiveTime = Date.now();
+        } else if (!isLocked && appState.settings.passcodeHash) {
+          const limit = Number(appState.settings.autoLockSeconds);
+          if (limit === 0 || (limit > 0 && (Date.now() - lastActiveTime) / 1000 >= limit)) {
+            lockApp();
+          }
+        }
+      });
+    }
+
+    document.getElementById('onboarding-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currency = document.getElementById('onboard-currency').value;
+      const p1 = document.getElementById('onboard-passcode').value.trim();
+      const p2 = document.getElementById('onboard-passcode-confirm').value.trim();
+      const errEl = document.getElementById('onboard-error');
+
+      if (!/^\d{4}$/.test(p1)) {
+        errEl.textContent = 'Please enter a valid 4-digit numeric passcode.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (p1 !== p2) {
+        errEl.textContent = 'Passcodes do not match.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      appState.settings.currency = currency;
+      appState.settings.passcodeHash = await hashPasscode(p1);
+      saveState();
+
+      document.getElementById('onboarding-screen').classList.add('hidden');
+      unlockApp();
+      showToast('Welcome to ClearLedger!');
+    });
+
+    // =========================================================================
+    // LOCK SCREEN & WEBAUTHN BIOMETRICS
+    // =========================================================================
+    function lockApp() {
+      if (!appState.settings.passcodeHash) return;
+      isLocked = true;
+      enteredPasscode = '';
+      updatePasscodeDots();
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('lock-screen').classList.remove('hidden');
+
+      const faceBtn = document.getElementById('lock-faceid-btn');
+      if (appState.settings.biometricEnabled && appState.settings.biometricCredentialId) {
+        faceBtn.classList.remove('invisible');
+      } else {
+        faceBtn.classList.add('invisible');
+      }
+      lucide.createIcons();
+    }
+
+    function unlockApp() {
+      isLocked = false;
+      enteredPasscode = '';
+      lastActiveTime = Date.now();
+      document.getElementById('lock-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      renderAll();
+    }
+
+    function updatePasscodeDots() {
+      const dots = document.getElementById('passcode-dots').children;
+      for (let i = 0; i < 4; i++) {
+        if (i < enteredPasscode.length) {
+          dots[i].classList.add('bg-ios-blue', 'border-ios-blue', 'scale-110');
+          dots[i].classList.remove('border-slate-400', 'dark:border-slate-500');
+        } else {
+          dots[i].classList.remove('bg-ios-blue', 'border-ios-blue', 'scale-110');
+          dots[i].classList.add('border-slate-400', 'dark:border-slate-500');
+        }
+      }
+    }
+
+    async function handleKeypad(val) {
+      if (val === 'DEL') {
+        enteredPasscode = enteredPasscode.slice(0, -1);
+        updatePasscodeDots();
+        return;
+      }
+      if (enteredPasscode.length >= 4) return;
+      enteredPasscode += val;
+      updatePasscodeDots();
+
+      if (enteredPasscode.length === 4) {
+        const hashed = await hashPasscode(enteredPasscode);
+        if (hashed === appState.settings.passcodeHash) {
+          setTimeout(unlockApp, 120);
+        } else {
+          const dotsContainer = document.getElementById('passcode-dots');
+          dotsContainer.classList.add('animate-shake');
+          document.getElementById('lock-subtitle').textContent = 'Incorrect passcode. Try again.';
+          setTimeout(() => {
+            dotsContainer.classList.remove('animate-shake');
+            enteredPasscode = '';
+            updatePasscodeDots();
+          }, 380);
+        }
+      }
+    }
+
+    async function checkBiometricSupport() {
+      const statusEl = document.getElementById('biometric-status-text');
+      const btnEl = document.getElementById('biometric-setup-btn');
+      if (!window.PublicKeyCredential) {
+        statusEl.textContent = 'Not supported in this browser';
+        btnEl.textContent = 'Unavailable';
+        btnEl.disabled = true;
+        btnEl.classList.add('opacity-50');
+        return;
+      }
+      try {
+        const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        if (!available) {
+          statusEl.textContent = 'No device biometric sensor detected';
+        } else if (appState.settings.biometricEnabled) {
+          statusEl.textContent = 'Enabled (WebAuthn Passkey)';
+          btnEl.textContent = 'Disable';
+        } else {
+          statusEl.textContent = 'Available on this device';
+          btnEl.textContent = 'Enable';
+        }
+      } catch (e) {
+        statusEl.textContent = 'Restricted by browser/iframe context';
+      }
+    }
+
+    async function setupBiometrics() {
+      if (appState.settings.biometricEnabled) {
+        appState.settings.biometricEnabled = false;
+        appState.settings.biometricCredentialId = null;
+        saveState();
+        checkBiometricSupport();
+        showToast('Face ID / Biometrics disabled');
+        return;
+      }
+
+      if (!window.PublicKeyCredential) {
+        showToast('WebAuthn is not supported here. Use your passcode.');
+        return;
+      }
+
+      try {
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        const userId = new Uint8Array(16);
+        crypto.getRandomValues(userId);
+
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'ClearLedger Budget' },
+            user: { id: userId, name: 'clearledger-user', displayName: 'ClearLedger User' },
+            pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+            timeout: 60000
+          }
+        });
+
+        if (cred && cred.rawId) {
+          const idBase64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+          appState.settings.biometricEnabled = true;
+          appState.settings.biometricCredentialId = idBase64;
+          saveState();
+          checkBiometricSupport();
+          showToast('Face ID / Biometrics enabled!');
+        }
+      } catch (err) {
+        showToast('Biometrics unavailable in this preview/iframe. Passcode remains active.');
+      }
+    }
+
+    async function authenticateBiometrics() {
+      if (!appState.settings.biometricEnabled || !appState.settings.biometricCredentialId) return;
+      try {
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        const rawId = Uint8Array.from(atob(appState.settings.biometricCredentialId), c => c.charCodeAt(0));
+
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [{ id: rawId, type: 'public-key' }],
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+
+        if (assertion) {
+          unlockApp();
+        }
+      } catch (err) {
+        showToast('Face ID cancelled or unavailable. Enter passcode.');
+      }
+    }
+
+    // =========================================================================
+    // THEME, PRIVACY & NAVIGATION
+    // =========================================================================
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', !!appState.settings.darkMode);
+    }
+
+    function toggleDarkMode() {
+      appState.settings.darkMode = !appState.settings.darkMode;
+      saveState();
+      applyTheme();
+      renderCharts();
+    }
+
+    function applyPrivacyMode() {
+      document.body.classList.toggle('privacy-active', !!appState.settings.privacyMode);
+      const icon = document.getElementById('privacy-icon');
+      if (icon) {
+        icon.setAttribute('data-lucide', appState.settings.privacyMode ? 'eye-off' : 'eye');
+        lucide.createIcons();
+      }
+    }
+
+    function togglePrivacyMode() {
+      appState.settings.privacyMode = !appState.settings.privacyMode;
+      saveState();
+      applyPrivacyMode();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      const titles = {
+        dashboard: 'Dashboard',
+        transactions: 'Activity',
+        budgets: 'Budgets',
+        goals: 'Goals & Bills',
+        settings: 'Insights & Settings'
+      };
+      document.getElementById('header-title').textContent = titles[tab] || 'ClearLedger';
+
+      // Show/hide month selector
+      const showMonth = ['dashboard', 'transactions', 'budgets', 'goals'].includes(tab);
+      document.getElementById('month-selector-bar').classList.toggle('hidden', !showMonth);
+
+      // Show/hide FAB
+      const showFab = ['dashboard', 'transactions'].includes(tab);
+      document.getElementById('fab-add-tx').classList.toggle('hidden', !showFab);
+
+      // Toggle sections
+      ['dashboard', 'transactions', 'budgets', 'goals', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+
+      // Update bottom tab bar active styling
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-ios-blue', active);
+        btn.classList.toggle('text-slate-400', !active);
+        btn.classList.toggle('dark:text-slate-500', !active);
+      });
+
+      renderAll();
+    }
+
+    function changeMonth(delta) {
+      selectedDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + delta, 1);
+      renderAll();
+    }
+
+    function switchGoalsSegment(seg) {
+      currentGoalsSegment = seg;
+      const gBtn = document.getElementById('seg-goals-btn');
+      const bBtn = document.getElementById('seg-bills-btn');
+      if (seg === 'goals') {
+        gBtn.className = 'py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-ios-darkElevated shadow-sm transition';
+        bBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition';
+        document.getElementById('subtab-goals').classList.remove('hidden');
+        document.getElementById('subtab-bills').classList.add('hidden');
+      } else {
+        bBtn.className = 'py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-ios-darkElevated shadow-sm transition';
+        gBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition';
+        document.getElementById('subtab-bills').classList.remove('hidden');
+        document.getElementById('subtab-goals').classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // MASTER RENDER
+    // =========================================================================
+    function renderAll() {
+      document.getElementById('current-month-label').textContent = getMonthLabel();
+      document.getElementById('settings-currency').value = appState.settings.currency;
+      document.getElementById('settings-autolock').value = String(appState.settings.autoLockSeconds);
+
+      populateCategoryFilterDropdown();
+      renderDashboard();
+      renderTransactions();
+      renderBudgets();
+      renderGoalsAndBills();
+      renderCharts();
+      lucide.createIcons();
+    }
+
+    function getMonthTransactions(monthKey = getMonthKey()) {
+      return appState.transactions.filter(t => t.date && t.date.startsWith(monthKey));
+    }
+
+    // =========================================================================
+    // DASHBOARD RENDER
+    // =========================================================================
+    function renderDashboard() {
+      const monthTx = getMonthTransactions();
+      const income = monthTx.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+      const expenses = monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+      const net = income - expenses;
+      const savingsRate = income > 0 ? Math.max(0, Math.round(((income - expenses) / income) * 100)) : 0;
+
+      document.getElementById('dash-net-balance').textContent = formatMoney(net);
+      document.getElementById('dash-income').textContent = formatMoney(income);
+      document.getElementById('dash-expenses').textContent = formatMoney(expenses);
+      document.getElementById('dash-savings-rate').textContent = `${savingsRate}% Saved`;
+
+      // Overall budget progress
+      const totalBudget = appState.categories.reduce((s, c) => s + Number(c.limit || 0), 0);
+      const pct = totalBudget > 0 ? Math.round((expenses / totalBudget) * 100) : 0;
+      const rem = totalBudget - expenses;
+
+      document.getElementById('dash-budget-text').textContent = `${formatMoney(expenses)} / ${formatMoney(totalBudget)}`;
+      document.getElementById('dash-budget-pct').textContent = `${pct}% used`;
+      document.getElementById('dash-budget-rem').textContent = rem >= 0 ? `${formatMoney(rem)} remaining` : `${formatMoney(Math.abs(rem))} over budget`;
+
+      const bar = document.getElementById('dash-budget-bar');
+      bar.style.width = `${Math.min(100, pct)}%`;
+      bar.className = `h-full rounded-full transition-all duration-500 ${pct >= 100 ? 'bg-ios-red' : pct >= 75 ? 'bg-ios-orange' : 'bg-ios-green'}`;
+
+      // Recent transactions (top 5)
+      const recentEl = document.getElementById('dash-recent-list');
+      const sorted = [...monthTx].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+      if (!sorted.length) {
+        recentEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">No transactions yet for ${getMonthLabel()}. Tap + to add one.</div>`;
+      } else {
+        recentEl.innerHTML = sorted.map(tx => renderTxRowHTML(tx)).join('');
+      }
+    }
+
+    function renderTxRowHTML(tx) {
+      const isExp = tx.type === 'expense';
+      const catObj = appState.categories.find(c => c.name === tx.category);
+      const dotColor = isExp ? (catObj ? catObj.color : '#8E8E93') : '#34C759';
+      return `
+        <div onclick="openTransactionModal('${tx.id}')" class="py-3 flex items-center justify-between gap-3 cursor-pointer active:opacity-70 transition">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background-color: ${dotColor}20; color: ${dotColor}">
+              <i data-lucide="${isExp ? 'shopping-bag' : 'banknote'}" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold truncate">${escapeHTML(tx.merchant)}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHTML(tx.category)} • ${escapeHTML(tx.paymentMethod || 'Card')}</p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-sm font-bold sensitive-amount ${isExp ? 'text-slate-900 dark:text-white' : 'text-ios-green'}">${isExp ? '-' : '+'}${formatMoney(tx.amount)}</p>
+            <p class="text-[10px] text-slate-400">${tx.date}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // TRANSACTIONS TAB
+    // =========================================================================
+    function populateCategoryFilterDropdown() {
+      const select = document.getElementById('tx-category-filter');
+      const currentVal = select.value;
+      const allCats = [...new Set([...appState.categories.map(c => c.name), ...INCOME_CATEGORIES])];
+      select.innerHTML = `<option value="all">All Categories</option>` +
+        allCats.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+      if (allCats.includes(currentVal)) select.value = currentVal;
+    }
+
+    function setTxTypeFilter(type) {
+      txTypeFilter = type;
+      document.querySelectorAll('.tx-filter-pill').forEach(btn => {
+        const active = btn.dataset.txFilter === type;
+        btn.className = active
+          ? 'tx-filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ios-blue text-white shrink-0'
+          : 'tx-filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-ios-darkCard text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-800 shrink-0';
+      });
+      renderTransactions();
+    }
+
+    function renderTransactions() {
+      const query = (document.getElementById('tx-search').value || '').toLowerCase().trim();
+      const catFilter = document.getElementById('tx-category-filter').value;
+      let list = getMonthTransactions();
+
+      if (txTypeFilter !== 'all') list = list.filter(t => t.type === txTypeFilter);
+      if (catFilter !== 'all') list = list.filter(t => t.category === catFilter);
+      if (query) {
+        list = list.filter(t =>
+          (t.merchant || '').toLowerCase().includes(query) ||
+          (t.category || '').toLowerCase().includes(query) ||
+          (t.paymentMethod || '').toLowerCase().includes(query)
+        );
+      }
+
+      list.sort((a, b) => b.date.localeCompare(a.date));
+
+      const container = document.getElementById('tx-grouped-list');
+      if (!list.length) {
+        container.innerHTML = `<div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200/50 dark:border-slate-800">No matching transactions found.</div>`;
+        return;
+      }
+
+      // Group by date
+      const groups = {};
+      list.forEach(tx => {
+        if (!groups[tx.date]) groups[tx.date] = [];
+        groups[tx.date].push(tx);
+      });
+
+      container.innerHTML = Object.keys(groups).map(dateStr => {
+        const dObj = new Date(dateStr + 'T12:00:00');
+        const label = dObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        return `
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 mb-1.5">${label}</p>
+            <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl px-4 shadow-sm border border-slate-200/50 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+              ${groups[dateStr].map(tx => renderTxRowHTML(tx)).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // Transaction Modal Logic
+    function setTxFormType(type) {
+      txFormType = type;
+      const expBtn = document.getElementById('tx-type-expense');
+      const incBtn = document.getElementById('tx-type-income');
+      if (type === 'expense') {
+        expBtn.className = 'py-2 rounded-lg text-xs font-semibold bg-white dark:bg-ios-darkCard text-ios-red shadow-sm transition';
+        incBtn.className = 'py-2 rounded-lg text-xs font-semibold text-slate-500 transition';
+      } else {
+        incBtn.className = 'py-2 rounded-lg text-xs font-semibold bg-white dark:bg-ios-darkCard text-ios-green shadow-sm transition';
+        expBtn.className = 'py-2 rounded-lg text-xs font-semibold text-slate-500 transition';
+      }
+      const catSelect = document.getElementById('tx-category');
+      const opts = type === 'expense' ? appState.categories.map(c => c.name) : INCOME_CATEGORIES;
+      catSelect.innerHTML = opts.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+    }
+
+    function openTransactionModal(id = null) {
+      const form = document.getElementById('tx-form');
+      form.reset();
+      document.getElementById('tx-id').value = id || '';
+      document.getElementById('tx-delete-btn').classList.toggle('hidden', !id);
+
+      if (id) {
+        const tx = appState.transactions.find(t => t.id === id);
+        if (!tx) return;
+        document.getElementById('tx-modal-title').textContent = 'Edit Transaction';
+        setTxFormType(tx.type);
+        document.getElementById('tx-amount').value = tx.amount;
+        document.getElementById('tx-merchant').value = tx.merchant;
+        document.getElementById('tx-category').value = tx.category;
+        document.getElementById('tx-date').value = tx.date;
+        document.getElementById('tx-payment').value = tx.paymentMethod || 'Credit Card';
+        document.getElementById('tx-recurring').checked = !!tx.recurring;
+      } else {
+        document.getElementById('tx-modal-title').textContent = 'New Transaction';
+        setTxFormType('expense');
+        document.getElementById('tx-date').value = getTodayISO();
+      }
+      document.getElementById('tx-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('tx-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('tx-id').value;
+      const payload = {
+        id: id || 'tx-' + Date.now(),
+        type: txFormType,
+        amount: parseFloat(document.getElementById('tx-amount').value),
+        merchant: document.getElementById('tx-merchant').value.trim(),
+        category: document.getElementById('tx-category').value,
+        date: document.getElementById('tx-date').value,
+        paymentMethod: document.getElementById('tx-payment').value,
+        recurring: document.getElementById('tx-recurring').checked
+      };
+
+      if (id) {
+        const idx = appState.transactions.findIndex(t => t.id === id);
+        if (idx !== -1) appState.transactions[idx] = payload;
+      } else {
+        appState.transactions.push(payload);
+      }
+
+      saveState();
+      closeModal('tx-modal');
+      renderAll();
+      showToast(id ? 'Transaction updated' : 'Transaction added');
+    });
+
+    function deleteCurrentTransaction() {
+      const id = document.getElementById('tx-id').value;
+      if (!id) return;
+      appState.transactions = appState.transactions.filter(t => t.id !== id);
+      saveState();
+      closeModal('tx-modal');
+      renderAll();
+      showToast('Transaction deleted');
+    }
+
+    // =========================================================================
+    // BUDGETS TAB
+    // =========================================================================
+    function renderBudgets() {
+      const monthExpenses = getMonthTransactions().filter(t => t.type === 'expense');
+      const container = document.getElementById('budgets-list');
+
+      container.innerHTML = appState.categories.map(cat => {
+        const spent = monthExpenses.filter(t => t.category === cat.name).reduce((s, t) => s + Number(t.amount), 0);
+        const limit = Number(cat.limit) || 0;
+        const pct = limit > 0 ? Math.round((spent / limit) * 100) : (spent > 0 ? 100 : 0);
+        const rem = limit - spent;
+        const barColor = pct >= 100 ? 'bg-ios-red' : pct >= 75 ? 'bg-ios-orange' : 'bg-ios-green';
+
+        return `
+          <div onclick="openCategoryModal('${cat.id}')" class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm border border-slate-200/50 dark:border-slate-800 cursor-pointer active:scale-[0.99] transition">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${cat.color}"></span>
+                <span class="text-sm font-semibold">${escapeHTML(cat.name)}</span>
+              </div>
+              <span class="text-xs font-semibold sensitive-amount">${formatMoney(spent)} <span class="text-slate-400 font-normal">/ ${formatMoney(limit)}</span></span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 dark:bg-ios-darkElevated rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${Math.min(100, pct)}%"></div>
+            </div>
+            <div class="flex items-center justify-between mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>${pct}% spent</span>
+              <span class="sensitive-amount ${rem < 0 ? 'text-ios-red font-semibold' : ''}">${rem >= 0 ? formatMoney(rem) + ' left' : formatMoney(Math.abs(rem)) + ' over'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openCategoryModal(id = null) {
+      document.getElementById('category-form').reset();
+      document.getElementById('cat-id').value = id || '';
+      document.getElementById('cat-delete-btn').classList.toggle('hidden', !id);
+      if (id) {
+        const cat = appState.categories.find(c => c.id === id);
+        if (!cat) return;
+        document.getElementById('cat-modal-title').textContent = 'Edit Category';
+        document.getElementById('cat-name').value = cat.name;
+        document.getElementById('cat-limit').value = cat.limit;
+        document.getElementById('cat-color').value = cat.color || '#007AFF';
+      } else {
+        document.getElementById('cat-modal-title').textContent = 'New Category';
+        document.getElementById('cat-color').value = '#007AFF';
+      }
+      document.getElementById('category-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('category-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('cat-id').value;
+      const payload = {
+        id: id || 'cat-' + Date.now(),
+        name: document.getElementById('cat-name').value.trim(),
+        limit: parseFloat(document.getElementById('cat-limit').value) || 0,
+        color: document.getElementById('cat-color').value
+      };
+      if (id) {
+        const idx = appState.categories.findIndex(c => c.id === id);
+        if (idx !== -1) appState.categories[idx] = payload;
+      } else {
+        appState.categories.push(payload);
+      }
+      saveState();
+      closeModal('category-modal');
+      renderAll();
+      showToast('Category saved');
+    });
+
+    function deleteCurrentCategory() {
+      const id = document.getElementById('cat-id').value;
+      if (!id) return;
+      appState.categories = appState.categories.filter(c => c.id !== id);
+      saveState();
+      closeModal('category-modal');
+      renderAll();
+      showToast('Category removed');
+    }
+
+    // =========================================================================
+    // GOALS & BILLS TAB
+    // =========================================================================
+    function renderGoalsAndBills() {
+      // Goals
+      const goalsEl = document.getElementById('goals-list');
+      if (!appState.goals.length) {
+        goalsEl.innerHTML = `<div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200/50 dark:border-slate-800">No savings goals yet. Create your first target!</div>`;
+      } else {
+        goalsEl.innerHTML = appState.goals.map(g => {
+          const pct = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
+          return `
+            <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm border border-slate-200/50 dark:border-slate-800 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div onclick="openGoalModal('${g.id}')" class="cursor-pointer">
+                  <h4 class="text-sm font-bold">${escapeHTML(g.name)}</h4>
+                  <p class="text-[11px] text-slate-400">Target: ${g.targetDate}</p>
+                </div>
+                <button onclick="openContributeModal('${g.id}')" class="px-2.5 py-1 rounded-lg bg-ios-green/15 text-ios-green text-xs font-semibold active:scale-95 transition">+ Add</button>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-medium mb-1">
+                  <span class="sensitive-amount">${formatMoney(g.saved)}</span>
+                  <span class="text-slate-400 sensitive-amount">${formatMoney(g.target)} (${pct}%)</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 dark:bg-ios-darkElevated rounded-full overflow-hidden">
+                  <div class="h-full bg-ios-blue rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Bills
+      const monthKey = getMonthKey();
+      const totalFixed = appState.bills.reduce((s, b) => s + Number(b.amount || 0), 0);
+      document.getElementById('bills-total-monthly').textContent = formatMoney(totalFixed);
+
+      const billsEl = document.getElementById('bills-list');
+      if (!appState.bills.length) {
+        billsEl.innerHTML = `<div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200/50 dark:border-slate-800">No recurring bills tracked yet.</div>`;
+      } else {
+        const sortedBills = [...appState.bills].sort((a, b) => a.dueDay - b.dueDay);
+        billsEl.innerHTML = sortedBills.map(b => {
+          const isPaid = Array.isArray(b.paidMonths) && b.paidMonths.includes(monthKey);
+          return `
+            <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-3.5 shadow-sm border border-slate-200/50 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div onclick="openBillModal('${b.id}')" class="min-w-0 cursor-pointer flex-1">
+                <p class="text-sm font-semibold truncate ${isPaid ? 'line-through text-slate-400' : ''}">${escapeHTML(b.name)}</p>
+                <p class="text-[11px] text-slate-400">Due day ${b.dueDay} of every month</p>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="text-sm font-bold sensitive-amount">${formatMoney(b.amount)}</span>
+                <button onclick="toggleBillPaid('${b.id}')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${isPaid ? 'bg-ios-green/15 text-ios-green' : 'bg-slate-100 dark:bg-ios-darkElevated text-slate-600 dark:text-slate-300'}">
+                  ${isPaid ? 'Paid' : 'Unpaid'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function openGoalModal(id = null) {
+      document.getElementById('goal-form').reset();
+      document.getElementById('goal-id').value = id || '';
+      document.getElementById('goal-delete-btn').classList.toggle('hidden', !id);
+      if (id) {
+        const g = appState.goals.find(x => x.id === id);
+        if (!g) return;
+        document.getElementById('goal-name').value = g.name;
+        document.getElementById('goal-target').value = g.target;
+        document.getElementById('goal-saved').value = g.saved;
+        document.getElementById('goal-date').value = g.targetDate;
+      } else {
+        const nextYr = new Date();
+        nextYr.setFullYear(nextYr.getFullYear() + 1);
+        document.getElementById('goal-date').value = nextYr.toISOString().split('T')[0];
+      }
+      document.getElementById('goal-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('goal-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('goal-id').value;
+      const payload = {
+        id: id || 'goal-' + Date.now(),
+        name: document.getElementById('goal-name').value.trim(),
+        target: parseFloat(document.getElementById('goal-target').value) || 0,
+        saved: parseFloat(document.getElementById('goal-saved').value) || 0,
+        targetDate: document.getElementById('goal-date').value
+      };
+      if (id) {
+        const idx = appState.goals.findIndex(x => x.id === id);
+        if (idx !== -1) appState.goals[idx] = payload;
+      } else {
+        appState.goals.push(payload);
+      }
+      saveState();
+      closeModal('goal-modal');
+      renderAll();
+      showToast('Goal saved');
+    });
+
+    function deleteCurrentGoal() {
+      const id = document.getElementById('goal-id').value;
+      appState.goals = appState.goals.filter(x => x.id !== id);
+      saveState();
+      closeModal('goal-modal');
+      renderAll();
+      showToast('Goal deleted');
+    }
+
+    function openContributeModal(id) {
+      const g = appState.goals.find(x => x.id === id);
+      if (!g) return;
+      document.getElementById('contribute-goal-id').value = id;
+      document.getElementById('contribute-goal-label').textContent = g.name;
+      document.getElementById('contribute-amount').value = '';
+      document.getElementById('contribute-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('contribute-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('contribute-goal-id').value;
+      const amt = parseFloat(document.getElementById('contribute-amount').value) || 0;
+      const g = appState.goals.find(x => x.id === id);
+      if (g && amt > 0) {
+        g.saved = Number(g.saved) + amt;
+        saveState();
+        closeModal('contribute-modal');
+        renderAll();
+        showToast(`Added ${formatMoney(amt)} to ${g.name}`);
+      }
+    });
+
+    function openBillModal(id = null) {
+      document.getElementById('bill-form').reset();
+      document.getElementById('bill-id').value = id || '';
+      document.getElementById('bill-delete-btn').classList.toggle('hidden', !id);
+      if (id) {
+        const b = appState.bills.find(x => x.id === id);
+        if (!b) return;
+        document.getElementById('bill-name').value = b.name;
+        document.getElementById('bill-amount').value = b.amount;
+        document.getElementById('bill-day').value = b.dueDay;
+      }
+      document.getElementById('bill-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('bill-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('bill-id').value;
+      const existing = appState.bills.find(x => x.id === id);
+      const payload = {
+        id: id || 'bill-' + Date.now(),
+        name: document.getElementById('bill-name').value.trim(),
+        amount: parseFloat(document.getElementById('bill-amount').value) || 0,
+        dueDay: parseInt(document.getElementById('bill-day').value, 10) || 1,
+        paidMonths: existing ? (existing.paidMonths || []) : []
+      };
+      if (id) {
+        const idx = appState.bills.findIndex(x => x.id === id);
+        if (idx !== -1) appState.bills[idx] = payload;
+      } else {
+        appState.bills.push(payload);
+      }
+      saveState();
+      closeModal('bill-modal');
+      renderAll();
+      showToast('Bill saved');
+    });
+
+    function deleteCurrentBill() {
+      const id = document.getElementById('bill-id').value;
+      appState.bills = appState.bills.filter(x => x.id !== id);
+      saveState();
+      closeModal('bill-modal');
+      renderAll();
+      showToast('Bill deleted');
+    }
+
+    function toggleBillPaid(id) {
+      const b = appState.bills.find(x => x.id === id);
+      if (!b) return;
+      const monthKey = getMonthKey();
+      if (!Array.isArray(b.paidMonths)) b.paidMonths = [];
+      if (b.paidMonths.includes(monthKey)) {
+        b.paidMonths = b.paidMonths.filter(m => m !== monthKey);
+      } else {
+        b.paidMonths.push(monthKey);
+      }
+      saveState();
+      renderGoalsAndBills();
+    }
+
+    // =========================================================================
+    // CHARTS (Chart.js)
+    // =========================================================================
+    function renderCharts() {
+      const isDark = appState.settings.darkMode;
+      const textColor = isDark ? '#A1A1AA' : '#64748B';
+      const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+
+      // 1. Donut Chart (Dashboard)
+      const monthExpenses = getMonthTransactions().filter(t => t.type === 'expense');
+      const byCat = {};
+      monthExpenses.forEach(t => {
+        byCat[t.category] = (byCat[t.category] || 0) + Number(t.amount);
+      });
+      const labels = Object.keys(byCat);
+      const data = Object.values(byCat);
+      const colors = labels.map(name => {
+        const found = appState.categories.find(c => c.name === name);
+        return found ? found.color : '#8E8E93';
+      });
+
+      const emptyEl = document.getElementById('dash-chart-empty');
+      const donutCanvas = document.getElementById('spending-donut-chart');
+      if (donutChartInstance) donutChartInstance.destroy();
+
+      if (!labels.length) {
+        donutCanvas.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+      } else {
+        donutCanvas.classList.remove('hidden');
+        emptyEl.classList.add('hidden');
+        donutChartInstance = new Chart(donutCanvas, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{ data, backgroundColor: colors, borderWidth: 0, hoverOffset: 6 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: {
+              legend: { position: 'right', labels: { color: textColor, boxWidth: 10, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      // 2. 6-Month Bar Chart (Insights)
+      const barCanvas = document.getElementById('cashflow-bar-chart');
+      if (barChartInstance) barChartInstance.destroy();
+
+      const mLabels = [];
+      const incData = [];
+      const expData = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(selectedDate.getFullYear(), selectedDate.getMonth() - i, 1);
+        const key = getMonthKey(d);
+        mLabels.push(d.toLocaleDateString(undefined, { month: 'short' }));
+        const txs = getMonthTransactions(key);
+        incData.push(txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0));
+        expData.push(txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0));
+      }
+
+      barChartInstance = new Chart(barCanvas, {
+        type: 'bar',
+        data: {
+          labels: mLabels,
+          datasets: [
+            { label: 'Income', data: incData, backgroundColor: '#34C759', borderRadius: 6 },
+            { label: 'Expenses', data: expData, backgroundColor: '#FF3B30', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 11 } } },
+            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } }
+          },
+          plugins: {
+            legend: { labels: { color: textColor, boxWidth: 10, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // SETTINGS & DATA MANAGEMENT
+    // =========================================================================
+    function updateCurrency(val) {
+      appState.settings.currency = val;
+      saveState();
+      renderAll();
+      showToast(`Currency set to ${val}`);
+    }
+
+    function updateAutoLock(val) {
+      appState.settings.autoLockSeconds = Number(val);
+      saveState();
+      showToast('Auto-lock timer updated');
+    }
+
+    function openChangePasscodeModal() {
+      document.getElementById('change-passcode-form').reset();
+      document.getElementById('passcode-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('change-passcode-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cur = document.getElementById('cp-current').value.trim();
+      const n1 = document.getElementById('cp-new').value.trim();
+      const n2 = document.getElementById('cp-confirm').value.trim();
+
+      const curHash = await hashPasscode(cur);
+      if (curHash !== appState.settings.passcodeHash) {
+        showToast('Current passcode is incorrect');
+        return;
+      }
+      if (!/^\d{4}$/.test(n1) || n1 !== n2) {
+        showToast('New passcodes must be 4 digits and match');
+        return;
+      }
+      appState.settings.passcodeHash = await hashPasscode(n1);
+      saveState();
+      closeModal('passcode-modal');
+      showToast('Passcode updated');
+    });
+
+    function exportCSV() {
+      const headers = ['Date', 'Type', 'Merchant', 'Category', 'Amount', 'Payment Method', 'Recurring'];
+      const rows = appState.transactions.map(t => [
+        t.date, t.type, `"${(t.merchant || '').replace(/"/g, '""')}"`, `"${t.category}"`, t.amount, `"${t.paymentMethod || ''}"`, t.recurring ? 'Yes' : 'No'
+      ]);
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      downloadFile(csv, `clearledger-transactions-${getTodayISO()}.csv`, 'text/csv');
+      showToast('CSV exported');
+    }
+
+    function exportJSON() {
+      const json = JSON.stringify(appState, null, 2);
+      downloadFile(json, `clearledger-backup-${getTodayISO()}.json`, 'application/json');
+      showToast('JSON backup exported');
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!imported.transactions || !imported.categories) throw new Error('Invalid format');
+          const currentHash = appState.settings.passcodeHash;
+          appState = {
+            ...appState,
+            ...imported,
+            settings: { ...appState.settings, ...(imported.settings || {}), passcodeHash: currentHash }
+          };
+          saveState();
+          renderAll();
+          showToast('Backup imported successfully');
+        } catch (err) {
+          showToast('Invalid backup file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function confirmLoadSampleData() {
+      openConfirm('Load Sample Data?', 'This will add realistic sample transactions, savings goals, and recurring bills so you can explore the app.', () => {
+        const y = selectedDate.getFullYear();
+        const m = String(selectedDate.getMonth() + 1).padStart(2, '0');
+        const prevDate = new Date(y, selectedDate.getMonth() - 1, 1);
+        const py = prevDate.getFullYear();
+        const pm = String(prevDate.getMonth() + 1).padStart(2, '0');
+
+        appState.transactions = [
+          { id: 's1', type: 'income', amount: 3450, merchant: 'Bi-Weekly Salary', category: 'Salary', date: `${y}-${m}-01`, paymentMethod: 'Bank Transfer', recurring: true },
+          { id: 's2', type: 'income', amount: 3450, merchant: 'Bi-Weekly Salary', category: 'Salary', date: `${y}-${m}-15`, paymentMethod: 'Bank Transfer', recurring: true },
+          { id: 's3', type: 'expense', amount: 1750, merchant: 'Maple Ridge Apartments', category: 'Housing', date: `${y}-${m}-01`, paymentMethod: 'Bank Transfer', recurring: true },
+          { id: 's4', type: 'expense', amount: 164.40, merchant: 'Farm Boy Market', category: 'Groceries', date: `${y}-${m}-03`, paymentMethod: 'Credit Card', recurring: false },
+          { id: 's5', type: 'expense', amount: 58.20, merchant: 'Sushi Garden', category: 'Dining & Delivery', date: `${y}-${m}-05`, paymentMethod: 'Credit Card', recurring: false },
+          { id: 's6', type: 'expense', amount: 112.00, merchant: 'Hydro & Electric', category: 'Utilities', date: `${y}-${m}-07`, paymentMethod: 'Bank Transfer', recurring: true },
+          { id: 's7', type: 'expense', amount: 72.50, merchant: 'Shell Gas Station', category: 'Transport', date: `${y}-${m}-09`, paymentMethod: 'Credit Card', recurring: false },
+          { id: 's8', type: 'expense', amount: 22.99, merchant: 'Apple One Family', category: 'Subscriptions', date: `${y}-${m}-10`, paymentMethod: 'Credit Card', recurring: true },
+          { id: 's9', type: 'expense', amount: 450.00, merchant: 'TFSA Auto-Deposit', category: 'Investments/Savings', date: `${y}-${m}-12`, paymentMethod: 'Bank Transfer', recurring: true },
+          { id: 's10', type: 'income', amount: 6500, merchant: 'Monthly Salary', category: 'Salary', date: `${py}-${pm}-01`, paymentMethod: 'Bank Transfer', recurring: true },
+          { id: 's11', type: 'expense', amount: 3820, merchant: 'Prior Month Expenses', category: 'Housing', date: `${py}-${pm}-05`, paymentMethod: 'Bank Transfer', recurring: false }
+        ];
+
+        appState.goals = [
+          { id: 'g1', name: 'Emergency Fund (6 Months)', target: 15000, saved: 9400, targetDate: `${y + 1}-06-01` },
+          { id: 'g2', name: 'Summer Vacation', target: 3500, saved: 1650, targetDate: `${y + 1}-07-15` }
+        ];
+
+        appState.bills = [
+          { id: 'b1', name: 'Rent — Maple Ridge', amount: 1750, dueDay: 1, paidMonths: [`${y}-${m}`] },
+          { id: 'b2', name: 'Fiber Internet', amount: 79.99, dueDay: 12, paidMonths: [] },
+          { id: 'b3', name: 'Apple One Family', amount: 22.99, dueDay: 10, paidMonths: [`${y}-${m}`] },
+          { id: 'b4', name: 'Gym Membership', amount: 54.99, dueDay: 20, paidMonths: [] }
+        ];
+
+        saveState();
+        renderAll();
+        showToast('Sample data loaded!');
+      });
+    }
+
+    function confirmClearAllData() {
+      openConfirm('Clear All Data?', 'This will permanently delete all transactions, goals, and bills from this device. Your passcode will be kept.', () => {
+        appState.transactions = [];
+        appState.goals = [];
+        appState.bills = [];
+        appState.categories = JSON.parse(JSON.stringify(DEFAULT_EXPENSE_CATEGORIES));
+        saveState();
+        renderAll();
+        showToast('All data cleared');
+      });
+    }
+
+    // Boot application
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
